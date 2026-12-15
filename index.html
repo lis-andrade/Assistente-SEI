@@ -1,0 +1,279 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Assistente de Instrução - SEI</title>
+  <style>
+    :root {
+      --primary: #0f4c81;
+      --primary-hover: #0a365c;
+      --bg: #f4f6f9;
+      --card: #ffffff;
+      --border: #dce1e7;
+      --text: #1f2937;
+      --muted: #6b7280;
+      --success: #15803d;
+    }
+
+    * { box-sizing: border-box; font-family: 'Segoe UI', Tahoma, Geneva, Verdana, sans-serif; }
+    body { margin: 0; padding: 24px; background: var(--bg); color: var(--text); }
+    .container { max-width: 960px; margin: 0 auto; display: grid; gap: 20px; }
+    header { background: var(--primary); color: white; padding: 20px 24px; border-radius: 8px; }
+    header h1 { margin: 0 0 6px 0; font-size: 1.4rem; }
+    header p { margin: 0; font-size: 0.9rem; opacity: 0.9; }
+
+    .card { background: var(--card); border: 1px solid var(--border); border-radius: 8px; padding: 20px; }
+    .grid-2 { display: grid; grid-template-columns: 1fr 1fr; gap: 16px; }
+    @media (max-width: 680px) { .grid-2 { grid-template-columns: 1fr; } }
+
+    label { display: block; font-weight: 600; font-size: 0.85rem; margin-bottom: 6px; }
+    select, input[type="text"] {
+      width: 100%; padding: 10px; border: 1px solid var(--border);
+      border-radius: 6px; font-size: 0.95rem;
+    }
+
+    .checklist-item {
+      display: flex; align-items: flex-start; gap: 12px; padding: 12px;
+      border: 1px solid var(--border); border-radius: 6px; margin-bottom: 10px;
+      background: #fafafa; transition: background 0.15s;
+    }
+    .checklist-item.checked { background: #f0fdf4; border-color: #bbf7d0; }
+    .checklist-item input[type="checkbox"] { width: 18px; height: 18px; margin-top: 2px; cursor: pointer; }
+    .doc-title { font-weight: 600; font-size: 0.95rem; }
+    .doc-meta { font-size: 0.82rem; color: var(--muted); margin-top: 2px; }
+    .badge {
+      display: inline-block; background: #e0f2fe; color: #0369a1;
+      padding: 2px 8px; border-radius: 4px; font-size: 0.75rem; font-weight: 600;
+    }
+
+    .actions { display: flex; gap: 12px; flex-wrap: wrap; margin-top: 16px; }
+    button {
+      background: var(--primary); color: white; border: none; padding: 10px 18px;
+      border-radius: 6px; font-weight: 600; cursor: pointer; font-size: 0.9rem;
+    }
+    button:hover { background: var(--primary-hover); }
+    button.secondary { background: #4b5563; }
+    button.secondary:hover { background: #374151; }
+
+    #preview-sei {
+      border: 1px dashed #9ca3af; padding: 16px; background: #fff;
+      border-radius: 6px; margin-top: 12px; font-size: 0.9rem;
+    }
+    .toast {
+      position: fixed; bottom: 20px; right: 20px; background: var(--success);
+      color: white; padding: 12px 20px; border-radius: 6px; font-weight: 600;
+      display: none; box-shadow: 0 4px 12px rgba(0,0,0,0.15);
+    }
+  </style>
+</head>
+<body>
+
+<div class="container">
+  <header>
+    <h1>Assistente de Conferência Documental - SEI</h1>
+    <p>Selecione o tipo de processo, marque os documentos já anexados e copie o despacho formatado.</p>
+  </header>
+
+  <!-- Seleção do Processo e Dados Básicos -->
+  <div class="card">
+    <div class="grid-2">
+      <div>
+        <label for="tipo-processo">Tipo de Demanda / Processo</label>
+        <select id="tipo-processo" onchange="carregarChecklist()">
+          <option value="manutencao_corretiva">Manutenção Corretiva / Chamado Avulso</option>
+          <option value="pagamento_nf">Pagamento de Fatura / Nota Fiscal de Contrato</option>
+          <option value="aquisicao_dispensa">Aquisição / Contratação Direta (Lei 14.133)</option>
+        </select>
+      </div>
+      <div>
+        <label for="num-processo">Número do Processo SEI (opcional)</label>
+        <input type="text" id="num-processo" placeholder="Ex: 00610012.001234/2026-00" oninput="atualizarPreview()" />
+      </div>
+    </div>
+    <div class="grid-2" style="margin-top: 14px;">
+      <div>
+        <label for="equipamento">Equipamento / Objeto</label>
+        <input type="text" id="equipamento" placeholder="Ex: Ventilador Pulmonar - Hosp. Walfredo Gurgel" oninput="atualizarPreview()" />
+      </div>
+      <div>
+        <label for="empresa">Empresa / Contratada</label>
+        <input type="text" id="empresa" placeholder="Ex: MedTech Manutenção Ltda" oninput="atualizarPreview()" />
+      </div>
+    </div>
+  </div>
+
+  <!-- Checklist Dinâmico -->
+  <div class="card">
+    <h3 style="margin-top: 0;">Documentos Obrigatórios na Ordem de Instrução</h3>
+    <div id="lista-documentos"></div>
+  </div>
+
+  <!-- Pré-visualização do Despacho para colar no SEI -->
+  <div class="card">
+    <h3 style="margin-top: 0;">Pré-visualização para Colar no Editor do SEI</h3>
+    <p style="font-size: 0.85rem; color: var(--muted); margin-top: -8px;">
+      Marque acima os documentos que <strong>já constam</strong> no processo. A tabela abaixo atualizará o status automaticamente.
+    </p>
+    
+    <div id="preview-sei"></div>
+
+    <div class="actions">
+      <button onclick="copiarParaSEI()">Copiar Tabela Formatada para o SEI</button>
+      <button class="secondary" onclick="limparMarcacoes()">Limpar Marcações</button>
+    </div>
+  </div>
+</div>
+
+<div id="toast" class="toast">Copiado! Cole (Ctrl + V) direto no documento do SEI.</div>
+
+<script>
+  // Base de regras e templates (fácil de editar e expandir)
+  const TEMPLATES_PROCESSOS = {
+    manutencao_corretiva: {
+      titulo: "Manutenção Corretiva de Equipamento Médico-Hospitalar",
+      documentos: [
+        { nome: "Ofício ou Memorando de Solicitação da Unidade", tipoSei: "Ofício / Memorando (Externo ou Interno)", obs: "Deve conter patrimônio, marca, modelo e descrição da falha." },
+        { nome: "Ordem de Serviço (OS) de Abertura", tipoSei: "Documento Externo", obs: "Registro da abertura do chamado técnico." },
+        { nome: "Relatório Técnico / Laudo de Vistoria", tipoSei: "Relatório Técnico", obs: "Assinado pelo engenheiro clínico ou técnico responsável." },
+        { nome: "Orçamento / Proposta Comercial (se fora de cobertura)", tipoSei: "Proposta Comercial", obs: "Discriminar peças e mão de obra." },
+        { nome: "Despacho de Encaminhamento do Setor", tipoSei: "Despacho", obs: "Análise técnica e encaminhamento para prosseguimento." }
+      ]
+    },
+    pagamento_nf: {
+      titulo: "Instrução para Pagamento de Nota Fiscal",
+      documentos: [
+        { nome: "Nota Fiscal / Fatura", tipoSei: "Nota Fiscal (Documento Externo)", obs: "Conferir CNPJ, valor, competência e retenções." },
+        { nome: "Relatório de Execução / Ordens de Serviço do Período", tipoSei: "Relatório", obs: "Comprovação dos serviços preventivos/corretivos realizados." },
+        { nome: "Certidões Negativas de Débitos (Federal, Estadual, Municipal, FGTS, Trabalhista)", tipoSei: "Certidão Negativa", obs: "Verificar data de validade na data do atesto." },
+        { nome: "Termo de Atesto da Nota Fiscal", tipoSei: "Atesto / Despacho", obs: "Assinado pelo fiscal do contrato." }
+      ]
+    },
+    aquisicao_dispensa: {
+      titulo: "Aquisição / Contratação Direta (Lei 14.133/2021)",
+      documentos: [
+        { nome: "Documento de Formalização da Demanda (DFD)", tipoSei: "Documento de Formalização da Demanda", obs: "Justificativa da necessidade da contratação." },
+        { nome: "Estudo Técnico Preliminar (ETP)", tipoSei: "Estudo Técnico Preliminar", obs: "Quando aplicável conforme regulamento." },
+        { nome: "Termo de Referência (TR)", tipoSei: "Termo de Referência", obs: "Especificações técnicas completas do equipamento/serviço." },
+        { nome: "Pesquisa de Preços / Mapa Comparativo", tipoSei: "Mapa Comparativo de Preços", obs: "Mínimo de 3 cotações válidas ou painel de preços." }
+      ]
+    }
+  };
+
+  let estadoChecks = {};
+
+  function carregarChecklist() {
+    const tipo = document.getElementById("tipo-processo").value;
+    const docs = TEMPLATES_PROCESSOS[tipo].documentos;
+    const container = document.getElementById("lista-documentos");
+    container.innerHTML = "";
+
+    docs.forEach((doc, index) => {
+      const id = `${tipo}_${index}`;
+      const isChecked = !!estadoChecks[id];
+
+      const item = document.createElement("div");
+      item.className = `checklist-item ${isChecked ? "checked" : ""}`;
+      item.innerHTML = `
+        <input type="checkbox" id="${id}" ${isChecked ? "checked" : ""} onchange="alternarCheck('${id}')">
+        <div>
+          <div class="doc-title">${index + 1}. ${doc.nome} <span class="badge">SEI: ${doc.tipoSei}</span></div>
+          <div class="doc-meta">${doc.obs}</div>
+        </div>
+      `;
+      container.appendChild(item);
+    });
+
+    atualizarPreview();
+  }
+
+  function alternarCheck(id) {
+    estadoChecks[id] = !estadoChecks[id];
+    carregarChecklist();
+  }
+
+  function limparMarcacoes() {
+    estadoChecks = {};
+    carregarChecklist();
+  }
+
+  function atualizarPreview() {
+    const tipo = document.getElementById("tipo-processo").value;
+    const dados = TEMPLATES_PROCESSOS[tipo];
+    const numProcesso = document.getElementById("num-processo").value || "[Não informado]";
+    const equipamento = document.getElementById("equipamento").value || "[Não informado]";
+    const empresa = document.getElementById("empresa").value || "[Não informado]";
+
+    let linhasTabela = "";
+    dados.documentos.forEach((doc, index) => {
+      const id = `${tipo}_${index}`;
+      const ok = !!estadoChecks[id];
+      const statusTexto = ok ? "Presente nos autos" : "<strong>Pendente / Ausente</strong>";
+      const bgLinha = ok ? "#ffffff" : "#fff5f5";
+
+      linhasTabela += `
+        <tr style="background-color: ${bgLinha};">
+          <td style="border: 1px solid #000; padding: 6px; text-align: center;">${index + 1}</td>
+          <td style="border: 1px solid #000; padding: 6px;">${doc.nome}<br><small><em>Tipo SEI: ${doc.tipoSei}</em></small></td>
+          <td style="border: 1px solid #000; padding: 6px; text-align: center;">${statusTexto}</td>
+        </tr>
+      `;
+    });
+
+    const htmlSEI = `
+      <p><strong>ANÁLISE DE INSTRUÇÃO PROCESSUAL</strong></p>
+      <p>
+        <strong>Processo:</strong> ${numProcesso}<br>
+        <strong>Demanda:</strong> ${dados.titulo}<br>
+        <strong>Objeto/Equipamento:</strong> ${equipamento}<br>
+        <strong>Empresa:</strong> ${empresa}
+      </p>
+      <table style="width: 100%; border-collapse: collapse; font-family: Arial, sans-serif; font-size: 12pt;">
+        <thead>
+          <tr style="background-color: #e5e7eb;">
+            <th style="border: 1px solid #000; padding: 6px; width: 50px;">Item</th>
+            <th style="border: 1px solid #000; padding: 6px; text-align: left;">Documento Exigido</th>
+            <th style="border: 1px solid #000; padding: 6px; width: 170px;">Situação</th>
+          </tr>
+        </thead>
+        <tbody>
+          ${linhasTabela}
+        </tbody>
+      </table>
+    `;
+
+    document.getElementById("preview-sei").innerHTML = htmlSEI;
+  }
+
+  async function copiarParaSEI() {
+    const conteudo = document.getElementById("preview-sei");
+    try {
+      const blobHtml = new Blob([conteudo.innerHTML], { type: "text/html" });
+      const blobText = new Blob([conteudo.innerText], { type: "text/plain" });
+      const item = new ClipboardItem({ "text/html": blobHtml, "text/plain": blobText });
+      await navigator.clipboard.write([item]);
+      mostrarToast();
+    } catch (err) {
+      // Fallback caso o navegador restrinja ClipboardItem
+      const range = document.createRange();
+      range.selectNode(conteudo);
+      window.getSelection().removeAllRanges();
+      window.getSelection().addRange(range);
+      document.execCommand("copy");
+      window.getSelection().removeAllRanges();
+      mostrarToast();
+    }
+  }
+
+  function mostrarToast() {
+    const toast = document.getElementById("toast");
+    toast.style.display = "block";
+    setTimeout(() => { toast.style.display = "none"; }, 3000);
+  }
+
+  // Inicializa ao carregar a página
+  carregarChecklist();
+</script>
+
+</body>
+</html>
