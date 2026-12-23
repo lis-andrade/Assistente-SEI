@@ -26,7 +26,7 @@
     header p { margin: 0; font-size: 0.9rem; opacity: 0.9; }
 
     /* Abas */
-    .tabs { display: flex; gap: 8px; border-bottom: 2px solid var(--border); padding-bottom: 0; }
+    .tabs { display: flex; gap: 8px; border-bottom: 2px solid var(--border); padding-bottom: 0; flex-wrap: wrap; }
     .tab-btn {
       background: var(--tab-inactive);
       color: var(--text);
@@ -122,13 +122,14 @@
 <div class="container">
   <header class="no-print">
     <h1>Assistente de Instrução e Documentos - Engenharia Clínica (SEI)</h1>
-    <p>Confira a instrução processual ou gere DFD, ETP e Termo de Referência padronizados para colar no SEI.</p>
+    <p>Confira a instrução processual, gere DFD/ETP/TR padronizados ou classifique processos automaticamente.</p>
   </header>
 
   <!-- Navegação por Abas -->
   <div class="tabs no-print">
     <button class="tab-btn active" onclick="trocarAba('gerador', this)">Gerador de Documentos (DFD / ETP / TR)</button>
     <button class="tab-btn" onclick="trocarAba('checklist', this)">Conferência Processual (Checklist SEI)</button>
+    <button class="tab-btn" onclick="trocarAba('classificador', this)">Classificador Inteligente (ML)</button>
   </div>
 
   <!-- ========================================================= -->
@@ -227,10 +228,39 @@
       </div>
     </div>
   </div>
+
+  <!-- ========================================================= -->
+  <!-- ABA 3: CLASSIFICADOR INTELIGENTE (ML LEVE)                -->
+  <!-- ========================================================= -->
+  <div id="aba-classificador" class="tab-content">
+    <div class="card no-print">
+      <div class="field-group">
+        <label for="ml-entrada">Texto ou Despacho do Processo SEI</label>
+        <textarea id="ml-entrada" style="min-height: 140px;" placeholder="Cole aqui o texto do despacho, ofício ou solicitação recebida no SEI..."></textarea>
+      </div>
+      <div class="actions">
+        <button onclick="executarClassificador()">Analisar e Sugerir Modelo</button>
+        <button class="secondary" onclick="document.getElementById('ml-entrada').value=''; document.getElementById('ml-resultado-card').style.display='none';">Limpar</button>
+      </div>
+    </div>
+
+    <div id="ml-resultado-card" class="card print-area" style="display: none;">
+      <h3 class="no-print" style="margin-top: 0;">Resultado da Análise</h3>
+      <p id="ml-resumo" class="hint no-print" style="margin-top: 0; color: var(--text);"></p>
+
+      <div id="preview-ml" class="preview-box"></div>
+
+      <div class="actions no-print">
+        <button onclick="copiarElemento('preview-ml')">Copiar Minuta Formatada para o SEI</button>
+        <button class="outline" onclick="window.print()">Imprimir / Salvar em PDF</button>
+      </div>
+    </div>
+  </div>
 </div>
 
 <div id="toast" class="toast">Copiado! Cole (Ctrl + V) direto no documento do SEI.</div>
 
+<script src="classificador_sei.js"></script>
 <script>
   // =========================================================================
   // CONTROLE DE ABAS
@@ -589,6 +619,50 @@
     `;
 
     document.getElementById("preview-sei").innerHTML = htmlSEI;
+  }
+
+  // =========================================================================
+  // ABA 3: CLASSIFICADOR INTELIGENTE (ML LEVE)
+  // =========================================================================
+  function executarClassificador() {
+    const texto = document.getElementById("ml-entrada").value;
+    if (!texto.trim()) {
+      alert("Cole o texto de um processo ou despacho do SEI primeiro.");
+      return;
+    }
+
+    const dados = extrairDadosSEI(texto);
+    const sugestoes = sugerirModelos(texto);
+    const melhor = sugestoes[0];
+    const minutaTexto = preencherTemplate(melhor.template, dados);
+
+    // Converte o texto do template para HTML limpo no padrão SEI
+    const linhasHtml = minutaTexto
+      .split("\n")
+      .map(linha => linha.trim())
+      .filter(Boolean)
+      .map(linha => {
+        if (/^\d+\.\d+[\.\-\)\s]+/.test(linha)) {
+          return `<p class="Item_Nivel2" style="padding: 0px; text-align: justify; margin: 0px 0px 15px;">${linha.replace(/^\d+\.\d+[\.\-\)\s]+/, "")}</p>`;
+        }
+        if (/^\d+[\.\-\)\s]+/.test(linha)) {
+          return `<p class="Item_Nivel1" style="margin-bottom: 6px;"><strong>${linha.replace(/^\d+[\.\-\)\s]+/, "")}</strong></p>`;
+        }
+        return `<p style="padding:0px; text-align:justify; margin: 0px 0px 15px 0px;">${linha}</p>`;
+      })
+      .join("");
+
+    document.getElementById("ml-resumo").innerHTML = `
+      <strong>Modelo sugerido:</strong> ${melhor.titulo} (${melhor.score}% de similaridade)<br>
+      <strong>Dados extraídos:</strong> Processo: ${dados.processo} | Contrato: ${dados.contrato} | Valor: ${dados.valor}
+    `;
+
+    document.getElementById("preview-ml").innerHTML = `
+      <div style="font-family: Calibri, Arial, sans-serif; font-size: 11.5pt; color: #000;">
+        ${linhasHtml}
+      </div>
+    `;
+    document.getElementById("ml-resultado-card").style.display = "block";
   }
 
   // =========================================================================
