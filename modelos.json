@@ -1,0 +1,26 @@
+{
+  "id": "dfd",
+  "titulo": "DOCUMENTO DE FORMALIZAÇÃO DA DEMANDA (DFD)",
+  "campos_comuns": [
+    "unidade_requisitante",
+    "responsavel_demanda",
+    "cargo_responsavel",
+    "matricula_responsavel",
+    "email_contato",
+    "telefone_contato",
+    "justificativa",
+    "data_disponibilizacao",
+    "equipe_planejamento"
+  ],
+  "campos_opcionais": [
+    "tipo_objeto",
+    "forma_contratacao",
+    "alinhamento_estrategico",
+    "alinhamento_pca",
+    "alinhamento_ppa",
+    "alinhamento_loa",
+    "grau_prioridade",
+    "tabela_equipamentos_fiscais",
+    "observacoes_gerais"
+  ]
+}
