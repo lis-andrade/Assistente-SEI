@@ -14,12 +14,14 @@
       --text: #1f2937;
       --muted: #6b7280;
       --success: #15803d;
+      --warning: #b45309;
+      --warning-bg: #fffbeb;
       --tab-inactive: #e5e7eb;
     }
 
     * { box-sizing: border-box; font-family: 'Segoe UI', Tahoma, Geneva, Verdana, sans-serif; }
     body { margin: 0; padding: 24px; background: var(--bg); color: var(--text); }
-    .container { max-width: 1000px; margin: 0 auto; display: grid; gap: 20px; }
+    .container { max-width: 1050px; margin: 0 auto; display: grid; gap: 20px; }
 
     header { background: var(--primary); color: white; padding: 20px 24px; border-radius: 8px; }
     header h1 { margin: 0 0 6px 0; font-size: 1.4rem; }
@@ -52,7 +54,8 @@
 
     .card { background: var(--card); border: 1px solid var(--border); border-radius: 8px; padding: 20px; }
     .grid-2 { display: grid; grid-template-columns: 1fr 1fr; gap: 16px; }
-    @media (max-width: 720px) { .grid-2 { grid-template-columns: 1fr; } }
+    .grid-3 { display: grid; grid-template-columns: 1fr 1fr 1fr; gap: 16px; }
+    @media (max-width: 768px) { .grid-2, .grid-3 { grid-template-columns: 1fr; } }
 
     .field-group { margin-bottom: 14px; }
     label { display: block; font-weight: 600; font-size: 0.85rem; margin-bottom: 6px; color: #374151; }
@@ -63,7 +66,41 @@
     select:focus, input[type="text"]:focus, textarea:focus {
       outline: none; border-color: var(--primary); box-shadow: 0 0 0 2px rgba(15, 76, 129, 0.15);
     }
-    textarea { min-height: 95px; resize: vertical; line-height: 1.45; }
+    textarea { min-height: 90px; resize: vertical; line-height: 1.45; }
+
+    .opcional-box {
+      background: #f8fafc;
+      border: 1px solid var(--border);
+      border-radius: 6px;
+      padding: 12px 14px;
+      margin-bottom: 16px;
+    }
+    .opcional-toggles {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 14px;
+      margin-top: 8px;
+    }
+    .opcional-toggles label {
+      display: flex;
+      align-items: center;
+      gap: 6px;
+      font-weight: 500;
+      margin: 0;
+      cursor: pointer;
+    }
+    .opcional-toggles input[type="checkbox"] { width: 16px; height: 16px; cursor: pointer; }
+
+    .alerta-box {
+      background: var(--warning-bg);
+      border: 1px solid #fcd34d;
+      color: var(--warning);
+      padding: 10px 14px;
+      border-radius: 6px;
+      font-size: 0.88rem;
+      margin-bottom: 12px;
+      display: none;
+    }
 
     .checklist-item {
       display: flex; align-items: flex-start; gap: 12px; padding: 12px;
@@ -77,6 +114,13 @@
     .badge {
       display: inline-block; background: #e0f2fe; color: #0369a1;
       padding: 2px 8px; border-radius: 4px; font-size: 0.75rem; font-weight: 600;
+    }
+    .badge-status {
+      font-size: 0.78rem;
+      background: rgba(255,255,255,0.2);
+      padding: 2px 8px;
+      border-radius: 4px;
+      margin-left: 8px;
     }
 
     .actions { display: flex; gap: 12px; flex-wrap: wrap; margin-top: 16px; }
@@ -105,10 +149,9 @@
 
     .hint { font-size: 0.82rem; color: var(--muted); margin: -6px 0 12px 0; }
 
-    /* Estilos de impressão: imprime apenas o preview da aba ativa */
     @media print {
       body { background: #fff; padding: 0; }
-      header, .tabs, .no-print, .actions, .toast, h3.no-print, p.no-print { display: none !important; }
+      header, .tabs, .no-print, .actions, .toast, h3.no-print, p.no-print, .alerta-box { display: none !important; }
       .tab-content { display: none !important; }
       .tab-content.active { display: block !important; }
       .card { border: none; padding: 0; box-shadow: none; }
@@ -121,8 +164,11 @@
 
 <div class="container">
   <header class="no-print">
-    <h1>Assistente de Instrução e Documentos - Engenharia Clínica (SEI)</h1>
-    <p>Confira a instrução processual, gere DFD/ETP/TR padronizados ou classifique processos automaticamente.</p>
+    <h1>
+      Assistente de Instrução e Documentos - Engenharia Clínica (SEI)
+      <span id="status-modelos" class="badge-status">Carregando modelos.json...</span>
+    </h1>
+    <p>Confira a instrução processual, gere DFD/ETP/TR padronizados (com preenchimento compartilhado) ou classifique processos automaticamente.</p>
   </header>
 
   <!-- Navegação por Abas -->
@@ -147,8 +193,19 @@
           </select>
         </div>
         <div class="field-group">
-          <label for="doc-num-processo">Número do Processo SEI (opcional)</label>
-          <input type="text" id="doc-num-processo" placeholder="Ex: 00610012.001234/2026-00" oninput="salvarERenderizarDoc()" />
+          <label for="doc-num-processo">Número do Processo SEI (compartilhado entre DFD/ETP/TR)</label>
+          <input type="text" id="doc-num-processo" placeholder="Ex: 00610998.000145/2025-12" oninput="salvarERenderizarDoc()" />
+        </div>
+      </div>
+
+      <!-- Blocos opcionais exclusivos do DFD -->
+      <div id="bloco-opcionais-dfd" class="opcional-box">
+        <strong style="font-size: 0.85rem;">Blocos opcionais do DFD (combine conforme o processo):</strong>
+        <div class="opcional-toggles">
+          <label><input type="checkbox" id="opt_tipo_objeto" onchange="salvarOpcDFD()"> Tipo de Objeto e Forma de Contratação (2025)</label>
+          <label><input type="checkbox" id="opt_alinhamento" checked onchange="salvarOpcDFD()"> Alinhamento PCA/PPA/LOA e Prioridade (2024)</label>
+          <label><input type="checkbox" id="opt_tabela_equip" onchange="salvarOpcDFD()"> Tabela de Equipamentos e Fiscais (2025)</label>
+          <label><input type="checkbox" id="opt_observacoes" onchange="salvarOpcDFD()"> Observações Gerais (2025)</label>
         </div>
       </div>
 
@@ -165,13 +222,14 @@
     <div class="card print-area">
       <h3 class="no-print" style="margin-top: 0;">Pré-visualização do Documento Formatado</h3>
       <p class="hint no-print">
-        O documento abaixo é atualizado automaticamente enquanto você digita ou cola os textos. Os dados ficam salvos como rascunho neste navegador.
+        O documento é atualizado em tempo real. Os dados comuns (Processo, Setor, Objeto e Justificativa) são reaproveitados automaticamente entre DFD, ETP e TR.
       </p>
 
+      <div id="alerta-validacao" class="alerta-box no-print"></div>
       <div id="preview-documento" class="preview-box"></div>
 
       <div class="actions no-print">
-        <button onclick="copiarElemento('preview-documento')">Copiar Documento Formatado para o SEI</button>
+        <button onclick="copiarComValidacao('preview-documento')">Copiar Documento Formatado para o SEI</button>
         <button class="outline" onclick="window.print()">Imprimir / Salvar em PDF</button>
       </div>
     </div>
@@ -193,7 +251,7 @@
         </div>
         <div class="field-group">
           <label for="num-processo">Número do Processo SEI (opcional)</label>
-          <input type="text" id="num-processo" placeholder="Ex: 00610012.001234/2026-00" oninput="atualizarPreviewChecklist()" />
+          <input type="text" id="num-processo" placeholder="Ex: 00610998.000145/2025-12" oninput="atualizarPreviewChecklist()" />
         </div>
       </div>
       <div class="grid-2">
@@ -272,7 +330,6 @@
     botao.classList.add('active');
   }
 
-  // Função auxiliar para escapar HTML e manter quebras de linha
   function formatarTexto(valor, padrao = "[Não informado]") {
     if (!valor || !valor.trim()) return padrao;
     const div = document.createElement('div');
@@ -281,65 +338,329 @@
   }
 
   // =========================================================================
-  // ABA 1: MODELOS DE DOCUMENTOS (DFD, ETP, TR) - Fácil de editar e expandir
+  // CARREGAMENTO DO modelos.json (com fallback local)
+  // =========================================================================
+  let configModelosJson = null;
+
+  async function carregarModelosExternos() {
+    const statusEl = document.getElementById("status-modelos");
+    try {
+      const resp = await fetch("modelos.json", { cache: "no-store" });
+      if (!resp.ok) throw new Error("Não encontrado");
+      configModelosJson = await resp.json();
+      statusEl.textContent = "modelos.json conectado";
+    } catch (e) {
+      statusEl.textContent = "Modo local (fallback)";
+    }
+  }
+
+  // =========================================================================
+  // ESTADO COMPARTILHADO (Preencher uma vez, usar em DFD / ETP / TR)
+  // =========================================================================
+  let rascunhosDocs = {};
+  try {
+    rascunhosDocs = JSON.parse(localStorage.getItem("sei_rascunhos_docs") || "{}");
+  } catch (e) { rascunhosDocs = {}; }
+
+  if (!rascunhosDocs._compartilhado) rascunhosDocs._compartilhado = {};
+  if (!rascunhosDocs._opcDfd) {
+    rascunhosDocs._opcDfd = {
+      tipo_objeto: false,
+      alinhamento: true,
+      tabela_equip: false,
+      observacoes: false
+    };
+  }
+
+  // Campos que sincronizam entre DFD, ETP e TR
+  const CAMPOS_COMPARTILHADOS = ["unidade_requisitante", "objeto", "justificativa"];
+
+  function salvarOpcDFD() {
+    rascunhosDocs._opcDfd = {
+      tipo_objeto: document.getElementById("opt_tipo_objeto").checked,
+      alinhamento: document.getElementById("opt_alinhamento").checked,
+      tabela_equip: document.getElementById("opt_tabela_equip").checked,
+      observacoes: document.getElementById("opt_observacoes").checked
+    };
+    try { localStorage.setItem("sei_rascunhos_docs", JSON.stringify(rascunhosDocs)); } catch (e) {}
+    carregarFormularioModelo();
+  }
+
+  // Helper para renderizar a tabela de equipamentos/fiscais no DFD
+  function gerarHtmlTabelaEquipamentos(textoLinhas) {
+    if (!textoLinhas || !textoLinhas.trim()) {
+      return `<p style="font-style: italic; color: #555;">[Nenhum equipamento informado. Use o formato: Hospital | Fiscal | Equipamento | Fabricante | Modelo | Nº Série]</p>`;
+    }
+    const linhas = textoLinhas.split("\n").map(l => l.trim()).filter(Boolean);
+    let trs = "";
+    linhas.forEach((linha, idx) => {
+      const cols = linha.split("|").map(c => c.trim());
+      trs += `
+        <tr>
+          <td style="border: 1px solid #000; padding: 5px; text-align: center;">${idx + 1}</td>
+          <td style="border: 1px solid #000; padding: 5px;">${formatarTexto(cols[0] || "")}</td>
+          <td style="border: 1px solid #000; padding: 5px;">${formatarTexto(cols[1] || "")}</td>
+          <td style="border: 1px solid #000; padding: 5px;">${formatarTexto(cols[2] || "")}</td>
+          <td style="border: 1px solid #000; padding: 5px;">${formatarTexto(cols[3] || "")}</td>
+          <td style="border: 1px solid #000; padding: 5px;">${formatarTexto(cols[4] || "")}</td>
+          <td style="border: 1px solid #000; padding: 5px; text-align: center;">${formatarTexto(cols[5] || "")}</td>
+        </tr>
+      `;
+    });
+    return `
+      <table style="width: 100%; border-collapse: collapse; margin: 12px 0; font-size: 9.5pt;">
+        <thead>
+          <tr style="background-color: #e5e7eb;">
+            <th style="border: 1px solid #000; padding: 5px;">Item</th>
+            <th style="border: 1px solid #000; padding: 5px;">Hospital</th>
+            <th style="border: 1px solid #000; padding: 5px;">Fiscal do Hospital</th>
+            <th style="border: 1px solid #000; padding: 5px;">Equipamento</th>
+            <th style="border: 1px solid #000; padding: 5px;">Fabricante</th>
+            <th style="border: 1px solid #000; padding: 5px;">Modelo</th>
+            <th style="border: 1px solid #000; padding: 5px;">Nº Série</th>
+          </tr>
+        </thead>
+        <tbody>${trs}</tbody>
+      </table>
+    `;
+  }
+
+  // Detecta números de série duplicados na tabela de equipamentos
+  function detectarSeriesDuplicadas(textoLinhas) {
+    if (!textoLinhas || !textoLinhas.trim()) return [];
+    const contagem = {};
+    textoLinhas.split("\n").map(l => l.trim()).filter(Boolean).forEach(linha => {
+      const cols = linha.split("|").map(c => c.trim());
+      const serie = (cols[5] || "").toUpperCase();
+      if (serie && serie !== "[NÃO INFORMADO]") {
+        contagem[serie] = (contagem[serie] || 0) + 1;
+      }
+    });
+    return Object.keys(contagem).filter(s => contagem[s] > 1);
+  }
+
+  // =========================================================================
+  // ABA 1: MODELOS DE DOCUMENTOS (DFD Unificado, ETP, TR)
   // =========================================================================
   const MODELOS_DOCUMENTOS = {
     dfd: {
       titulo: "DOCUMENTO DE FORMALIZAÇÃO DA DEMANDA (DFD)",
-      campos: [
-        { id: "setor", label: "Setor / Unidade Requisitante", tipo: "text", placeholder: "Ex: Setor de Engenharia Clínica / SESAP" },
-        { id: "responsavel", label: "Responsável pela Demanda (Nome / Cargo)", tipo: "text", placeholder: "Ex: João Silva - Engenheiro Clínico" },
-        { id: "objeto", label: "Objeto da Contratação / Equipamento", tipo: "text", placeholder: "Ex: Aquisição de Ventiladores Pulmonares para UTI Adulto" },
-        { id: "justificativa", label: "Justificativa da Necessidade", tipo: "textarea", placeholder: "Cole aqui o texto justificando a necessidade da contratação..." },
-        { id: "quantidade", label: "Quantidade Estimada", tipo: "text", placeholder: "Ex: 05 (cinco) unidades" },
-        { id: "previsao", label: "Previsão de Entrega / Início da Execução", tipo: "text", placeholder: "Ex: Imediata / 30 dias após assinatura do contrato" },
-        { id: "observacoes", label: "Observações / Alinhamento com PCA", tipo: "textarea", placeholder: "Ex: Demanda prevista no Plano de Contratações Anual..." }
-      ],
-      gerarHtml: (d, proc) => `
-        <div style="font-family: Arial, sans-serif; font-size: 11.5pt; color: #000; line-height: 1.5;">
-          <p style="text-align: center; font-weight: bold; font-size: 12.5pt; margin-bottom: 4px;">
-            DOCUMENTO DE FORMALIZAÇÃO DA DEMANDA (DFD)
-          </p>
-          <p style="text-align: center; font-size: 10pt; margin-top: 0; margin-bottom: 18px;">
-            (Nos termos da Lei nº 14.133/2021)
-          </p>
-          <table style="width: 100%; border-collapse: collapse; margin-bottom: 16px;">
+      obterCampos: () => {
+        const opc = rascunhosDocs._opcDfd;
+        const campos = [
+          { id: "unidade_requisitante", label: "Unidade / Setor Requisitante *", tipo: "text", placeholder: "Ex: Secretaria de Estado da Saúde Pública do RN - SESAP / SPI / GAEB", obrigatorio: true },
+          { id: "responsavel_demanda", label: "Responsável pela Demanda (Nome) *", tipo: "text", placeholder: "Ex: Nome completo do responsável", obrigatorio: true },
+          { id: "cargo_responsavel", label: "Cargo / Função", tipo: "text", placeholder: "Ex: Coordenador / Subcoordenador" },
+          { id: "matricula_responsavel", label: "Matrícula", tipo: "text", placeholder: "Ex: 000000-0" },
+          { id: "email_contato", label: "E-mail", tipo: "text", placeholder: "Ex: setor@saude.rn.gov.br" },
+          { id: "telefone_contato", label: "Telefone", tipo: "text", placeholder: "Ex: (84) 3232-0000" },
+          { id: "objeto", label: "Objeto resumido (sincroniza com TR)", tipo: "text", placeholder: "Ex: Manutenção preventiva e corretiva de ventiladores pulmonares" }
+        ];
+
+        if (opc.tipo_objeto) {
+          campos.push(
+            {
+              id: "tipo_objeto",
+              label: "Tipo de Objeto",
+              tipo: "select",
+              opcoes: [
+                "Serviço não continuado",
+                "Serviço continuado SEM dedicação exclusiva de mão de obra",
+                "Serviço continuado COM dedicação exclusiva de mão de obra",
+                "Material de consumo",
+                "Material permanente / equipamento"
+              ]
+            },
+            {
+              id: "forma_contratacao",
+              label: "Forma de Contratação Sugerida",
+              tipo: "select",
+              opcoes: [
+                "Modalidades da Lei nº 14.133/21",
+                "Pregão (Pregão próprio)",
+                "Dispensa/Inexigibilidade",
+                "Adesão à IRP de outro Órgão"
+              ]
+            }
+          );
+        }
+
+        campos.push({
+          id: "justificativa",
+          label: "Justificativa da demanda (problema a ser resolvido) *",
+          tipo: "textarea",
+          placeholder: "Descreva a necessidade da contratação, alinhamento ao Planejamento Estratégico e normas aplicáveis (ex.: RDC nº 509/2021)...",
+          obrigatorio: true
+        });
+
+        if (opc.tabela_equip) {
+          campos.push({
+            id: "tabela_equipamentos_fiscais",
+            label: "Tabela de Equipamentos / Fiscais (1 por linha, separado por | )",
+            tipo: "textarea",
+            placeholder: "Hospital Dr. Exemplo | Nome Fiscal (Mat. 00000) | Ventilador Pulmonar | LEISTUNG | LUFT 5 | G21105"
+          });
+        }
+
+        if (opc.alinhamento) {
+          campos.push(
+            { id: "alinhamento_estrategico", label: "Alinhamento com o Planejamento Estratégico", tipo: "select", opcoes: ["Sim", "Não"] },
+            { id: "alinhamento_pca", label: "Alinhamento com o Plano de Contratações Anual (PCA)", tipo: "select", opcoes: ["Sim", "Não"] },
+            { id: "alinhamento_ppa", label: "Alinhamento com o Plano Plurianual (PPA)", tipo: "select", opcoes: ["Sim", "Não"] },
+            { id: "alinhamento_loa", label: "Alinhamento com a Lei Orçamentária Anual (LOA)", tipo: "select", opcoes: ["Sim", "Não"] },
+            { id: "grau_prioridade", label: "Grau de prioridade", tipo: "select", opcoes: ["alta", "média", "baixa"] }
+          );
+        }
+
+        campos.push(
+          { id: "data_disponibilizacao", label: "Previsão de data / Exigência da demanda *", tipo: "text", placeholder: "Ex: Segundo semestre de 2026", obrigatorio: true },
+          { id: "equipe_planejamento", label: "Integrantes da Equipe de Planejamento (1 por linha)", tipo: "textarea", placeholder: "Nome - Cargo/função - Matrícula - E-mail - Telefone" }
+        );
+
+        if (opc.observacoes) {
+          campos.push({
+            id: "observacoes_gerais",
+            label: "Observações Gerais / Setor para esclarecimentos",
+            tipo: "textarea",
+            placeholder: "Ex: Unidade e setor responsável para esclarecimentos: SPI/GAEB"
+          });
+        }
+
+        return campos;
+      },
+      gerarHtml: (d, proc) => {
+        const opc = rascunhosDocs._opcDfd;
+        let itemNum = 1;
+
+        const blocoTipoObjeto = opc.tipo_objeto ? `
+          <table style="width: 100%; border-collapse: collapse; margin-bottom: 14px; font-size: 10.5pt;">
             <tr>
-              <td style="border: 1px solid #000; padding: 6px; width: 35%; background-color: #f3f4f6;"><strong>Processo SEI:</strong></td>
-              <td style="border: 1px solid #000; padding: 6px;">${formatarTexto(proc)}</td>
+              <td style="border: 1px solid #000; padding: 6px; width: 35%; background-color: #f3f4f6;"><strong>Tipo de Objeto:</strong></td>
+              <td style="border: 1px solid #000; padding: 6px;">(X) ${formatarTexto(d.tipo_objeto, "Não selecionado")}</td>
             </tr>
             <tr>
-              <td style="border: 1px solid #000; padding: 6px; background-color: #f3f4f6;"><strong>Setor Requisitante:</strong></td>
-              <td style="border: 1px solid #000; padding: 6px;">${formatarTexto(d.setor)}</td>
-            </tr>
-            <tr>
-              <td style="border: 1px solid #000; padding: 6px; background-color: #f3f4f6;"><strong>Responsável pela Demanda:</strong></td>
-              <td style="border: 1px solid #000; padding: 6px;">${formatarTexto(d.responsavel)}</td>
+              <td style="border: 1px solid #000; padding: 6px; background-color: #f3f4f6;"><strong>Forma de Contratação Sugerida:</strong></td>
+              <td style="border: 1px solid #000; padding: 6px;">(X) ${formatarTexto(d.forma_contratacao, "Não selecionado")}</td>
             </tr>
           </table>
-          <p style="margin-bottom: 4px;"><strong>1. OBJETO</strong></p>
-          <p style="text-align: justify; margin-top: 0;">${formatarTexto(d.objeto)}</p>
+        ` : "";
 
-          <p style="margin-bottom: 4px;"><strong>2. JUSTIFICATIVA DA NECESSIDADE</strong></p>
-          <p style="text-align: justify; margin-top: 0;">${formatarTexto(d.justificativa)}</p>
+        const blocoTabelaEquip = opc.tabela_equip
+          ? gerarHtmlTabelaEquipamentos(d.tabela_equipamentos_fiscais)
+          : "";
 
-          <p style="margin-bottom: 4px;"><strong>3. QUANTIDADE ESTIMADA</strong></p>
-          <p style="text-align: justify; margin-top: 0;">${formatarTexto(d.quantidade)}</p>
+        const blocoAlinhamento = opc.alinhamento ? `
+          <p style="margin-bottom: 4px;"><strong>${itemNum++} - Alinhamento da Demanda</strong></p>
+          <table style="width: 100%; border-collapse: collapse; margin-bottom: 14px; font-size: 10.5pt;">
+            <tr>
+              <td style="border: 1px solid #000; padding: 6px; width: 70%;">Com o Planejamento Estratégico</td>
+              <td style="border: 1px solid #000; padding: 6px; text-align: center;">${formatarTexto(d.alinhamento_estrategico, "Sim")}</td>
+            </tr>
+            <tr>
+              <td style="border: 1px solid #000; padding: 6px;">Com o Plano de Contratações Anual</td>
+              <td style="border: 1px solid #000; padding: 6px; text-align: center;">${formatarTexto(d.alinhamento_pca, "Sim")}</td>
+            </tr>
+            <tr>
+              <td style="border: 1px solid #000; padding: 6px;">Com o Plano Plurianual</td>
+              <td style="border: 1px solid #000; padding: 6px; text-align: center;">${formatarTexto(d.alinhamento_ppa, "Sim")}</td>
+            </tr>
+            <tr>
+              <td style="border: 1px solid #000; padding: 6px;">Com a Lei Orçamentária Anual</td>
+              <td style="border: 1px solid #000; padding: 6px; text-align: center;">${formatarTexto(d.alinhamento_loa, "Sim")}</td>
+            </tr>
+          </table>
+        ` : "";
 
-          <p style="margin-bottom: 4px;"><strong>4. PREVISÃO DE ENTREGA / EXECUÇÃO</strong></p>
-          <p style="text-align: justify; margin-top: 0;">${formatarTexto(d.previsao)}</p>
+        const numExigencia = itemNum++;
+        const prio = (d.grau_prioridade || "alta").toLowerCase();
+        const linhaPrioridade = opc.alinhamento ? `
+          <tr>
+            <td style="border: 1px solid #000; padding: 6px; background-color: #f3f4f6;"><strong>Grau de prioridade:</strong></td>
+            <td style="border: 1px solid #000; padding: 6px;">
+              [${prio === "baixa" ? "X" : " "}] baixa &nbsp;&nbsp;
+              [${prio === "média" ? "X" : " "}] média &nbsp;&nbsp;
+              [${prio === "alta" ? "X" : " "}] alta
+            </td>
+          </tr>
+        ` : "";
 
-          <p style="margin-bottom: 4px;"><strong>5. OBSERVAÇÕES / ALINHAMENTO</strong></p>
-          <p style="text-align: justify; margin-top: 0;">${formatarTexto(d.observacoes, "Sem observações adicionais.")}</p>
-        </div>
-      `
+        const blocoObs = opc.observacoes ? `
+          <p style="margin-bottom: 4px;"><strong>${itemNum++} - Observações Gerais</strong></p>
+          <p style="text-align: justify; margin-top: 0;">${formatarTexto(d.observacoes_gerais, "Sem observações adicionais.")}</p>
+        ` : "";
+
+        const numEquipe = itemNum++;
+
+        return `
+          <div style="font-family: Calibri, Arial, sans-serif; font-size: 11pt; color: #000; line-height: 1.45;">
+            <p style="text-align: center; font-weight: bold; font-size: 12.5pt; margin-bottom: 4px;">
+              DOCUMENTO DE FORMALIZAÇÃO DA DEMANDA (DFD)
+            </p>
+            <p style="text-align: center; font-size: 9.5pt; margin-top: 0; margin-bottom: 14px;">
+              Processo SEI: ${formatarTexto(proc)}
+            </p>
+
+            <p style="margin-bottom: 4px;"><strong>${itemNum - (opc.alinhamento ? 2 : 1) - (opc.observacoes ? 1 : 0) > 0 ? 1 : 1} - Unidade Requisitante</strong></p>
+            <table style="width: 100%; border-collapse: collapse; margin-bottom: 14px; font-size: 10.5pt;">
+              <tr>
+                <td style="border: 1px solid #000; padding: 6px; width: 28%; background-color: #f3f4f6;"><strong>Unidade requisitante:</strong></td>
+                <td style="border: 1px solid #000; padding: 6px;" colspan="3">${formatarTexto(d.unidade_requisitante)}</td>
+              </tr>
+              <tr>
+                <td style="border: 1px solid #000; padding: 6px; background-color: #f3f4f6;"><strong>Responsável / Chefe:</strong></td>
+                <td style="border: 1px solid #000; padding: 6px;" colspan="3">${formatarTexto(d.responsavel_demanda)}</td>
+              </tr>
+              <tr>
+                <td style="border: 1px solid #000; padding: 6px; background-color: #f3f4f6;"><strong>Cargo/função:</strong></td>
+                <td style="border: 1px solid #000; padding: 6px;">${formatarTexto(d.cargo_responsavel)}</td>
+                <td style="border: 1px solid #000; padding: 6px; width: 18%; background-color: #f3f4f6;"><strong>Matrícula:</strong></td>
+                <td style="border: 1px solid #000; padding: 6px;">${formatarTexto(d.matricula_responsavel)}</td>
+              </tr>
+              <tr>
+                <td style="border: 1px solid #000; padding: 6px; background-color: #f3f4f6;"><strong>E-mail:</strong></td>
+                <td style="border: 1px solid #000; padding: 6px;">${formatarTexto(d.email_contato)}</td>
+                <td style="border: 1px solid #000; padding: 6px; background-color: #f3f4f6;"><strong>Telefone:</strong></td>
+                <td style="border: 1px solid #000; padding: 6px;">${formatarTexto(d.telefone_contato)}</td>
+              </tr>
+            </table>
+
+            ${blocoTipoObjeto}
+
+            <p style="margin-bottom: 4px;"><strong>2 - Justificativa da demanda (problema a ser resolvido)</strong></p>
+            <p style="text-align: justify; margin-top: 0;">${formatarTexto(d.justificativa)}</p>
+            ${blocoTabelaEquip}
+
+            ${blocoAlinhamento}
+
+            <p style="margin-bottom: 4px;"><strong>${numExigencia + 1} - Exigência / Previsão da Demanda</strong></p>
+            <table style="width: 100%; border-collapse: collapse; margin-bottom: 14px; font-size: 10.5pt;">
+              <tr>
+                <td style="border: 1px solid #000; padding: 6px; width: 35%; background-color: #f3f4f6;"><strong>Data em que deve ser disponibilizada:</strong></td>
+                <td style="border: 1px solid #000; padding: 6px;">${formatarTexto(d.data_disponibilizacao)}</td>
+              </tr>
+              ${linhaPrioridade}
+            </table>
+
+            ${blocoObs}
+
+            <p style="margin-bottom: 4px;"><strong>${numEquipe + 1} - Indicação dos integrantes para a equipe de planejamento</strong></p>
+            <p style="text-align: justify; margin-top: 0;">${formatarTexto(d.equipe_planejamento)}</p>
+
+            <p style="text-align: center; margin-top: 28px;">
+              <strong>${formatarTexto(d.responsavel_demanda, "[Nome do Responsável]")}</strong><br>
+              ${formatarTexto(d.cargo_responsavel, "[Cargo/Função]")}<br>
+              <small>[Assinatura do Responsável pela Formalização da Demanda]</small>
+            </p>
+          </div>
+        `;
+      }
     },
 
     etp: {
       titulo: "ESTUDO TÉCNICO PRELIMINAR (ETP)",
-      campos: [
-        { id: "setor", label: "Unidade / Setor Responsável", tipo: "text", placeholder: "Ex: Engenharia Clínica" },
-        { id: "descricao_necessidade", label: "1. Descrição da Necessidade", tipo: "textarea", placeholder: "Descreva o problema a ser resolvido sob a perspectiva do interesse público..." },
+      obterCampos: () => [
+        { id: "unidade_requisitante", label: "Unidade / Setor Responsável (compartilhado)", tipo: "text", placeholder: "Ex: Engenharia Clínica" },
+        { id: "justificativa", label: "1. Descrição da Necessidade (compartilhado com DFD)", tipo: "textarea", placeholder: "Descreva o problema a ser resolvido sob a perspectiva do interesse público..." },
         { id: "requisitos", label: "2. Requisitos da Contratação", tipo: "textarea", placeholder: "Ex: Registro na ANVISA, garantia mínima de 12 meses, treinamento..." },
         { id: "levantamento_mercado", label: "3. Levantamento de Mercado", tipo: "textarea", placeholder: "Análise das alternativas possíveis (aquisição, locação, comodato, etc.)..." },
         { id: "descricao_solucao", label: "4. Descrição da Solução como um Todo", tipo: "textarea", placeholder: "Detalhamento da solução escolhida, incluindo manutenção e assistência técnica..." },
@@ -347,29 +668,21 @@
         { id: "conclusao", label: "6. Posicionamento Conclusivo / Viabilidade", tipo: "textarea", placeholder: "Ex: Declara-se viável a contratação pretendida..." }
       ],
       gerarHtml: (d, proc) => `
-        <div style="font-family: Arial, sans-serif; font-size: 11.5pt; color: #000; line-height: 1.5;">
-          <p style="text-align: center; font-weight: bold; font-size: 12.5pt; margin-bottom: 4px;">
-            ESTUDO TÉCNICO PRELIMINAR (ETP)
-          </p>
+        <div style="font-family: Calibri, Arial, sans-serif; font-size: 11.5pt; color: #000; line-height: 1.5;">
+          <p style="text-align: center; font-weight: bold; font-size: 12.5pt; margin-bottom: 4px;">ESTUDO TÉCNICO PRELIMINAR (ETP)</p>
           <p style="text-align: center; font-size: 10pt; margin-top: 0; margin-bottom: 18px;">
-            Processo SEI: ${formatarTexto(proc)} | Setor: ${formatarTexto(d.setor)}
+            Processo SEI: ${formatarTexto(proc)} | Setor: ${formatarTexto(d.unidade_requisitante)}
           </p>
-
           <p style="margin-bottom: 4px;"><strong>1. DESCRIÇÃO DA NECESSIDADE</strong></p>
-          <p style="text-align: justify; margin-top: 0;">${formatarTexto(d.descricao_necessidade)}</p>
-
+          <p style="text-align: justify; margin-top: 0;">${formatarTexto(d.justificativa)}</p>
           <p style="margin-bottom: 4px;"><strong>2. REQUISITOS DA CONTRATAÇÃO</strong></p>
           <p style="text-align: justify; margin-top: 0;">${formatarTexto(d.requisitos)}</p>
-
           <p style="margin-bottom: 4px;"><strong>3. LEVANTAMENTO DE MERCADO</strong></p>
           <p style="text-align: justify; margin-top: 0;">${formatarTexto(d.levantamento_mercado)}</p>
-
           <p style="margin-bottom: 4px;"><strong>4. DESCRIÇÃO DA SOLUÇÃO COMO UM TODO</strong></p>
           <p style="text-align: justify; margin-top: 0;">${formatarTexto(d.descricao_solucao)}</p>
-
           <p style="margin-bottom: 4px;"><strong>5. ESTIMATIVA DAS QUANTIDADES E VALOR PRELIMINAR</strong></p>
           <p style="text-align: justify; margin-top: 0;">${formatarTexto(d.estimativa_quantidades)}</p>
-
           <p style="margin-bottom: 4px;"><strong>6. POSICIONAMENTO CONCLUSIVO</strong></p>
           <p style="text-align: justify; margin-top: 0;">${formatarTexto(d.conclusao)}</p>
         </div>
@@ -378,38 +691,28 @@
 
     tr: {
       titulo: "TERMO DE REFERÊNCIA (TR)",
-      campos: [
-        { id: "objeto", label: "1. Objeto", tipo: "textarea", placeholder: "Definição clara e precisa do equipamento/serviço a ser contratado..." },
-        { id: "justificativa", label: "2. Justificativa da Contratação", tipo: "textarea", placeholder: "Fundamentação e justificativa da necessidade..." },
+      obterCampos: () => [
+        { id: "objeto", label: "1. Objeto (compartilhado com DFD)", tipo: "textarea", placeholder: "Definição clara e precisa do equipamento/serviço a ser contratado..." },
+        { id: "justificativa", label: "2. Justificativa da Contratação (compartilhado com DFD/ETP)", tipo: "textarea", placeholder: "Fundamentação e justificativa da necessidade..." },
         { id: "especificacoes", label: "3. Especificações Técnicas Detalhadas", tipo: "textarea", placeholder: "Cole aqui o descritivo técnico completo, acessórios, normas (ANVISA/INMETRO)..." },
         { id: "prazo_entrega", label: "4. Prazo e Local de Entrega / Execução", tipo: "textarea", placeholder: "Ex: Prazo de 30 dias corridos no almoxarifado central / unidade hospitalar..." },
         { id: "obrigacoes_contratada", label: "5. Garantia e Assistência Técnica / Obrigações", tipo: "textarea", placeholder: "Ex: Garantia mínima de 12 meses, assistência técnica autorizada, treinamento..." },
         { id: "criterios_pagamento", label: "6. Critérios de Medição e Pagamento", tipo: "textarea", placeholder: "Condições para atesto da Nota Fiscal e pagamento..." }
       ],
       gerarHtml: (d, proc) => `
-        <div style="font-family: Arial, sans-serif; font-size: 11.5pt; color: #000; line-height: 1.5;">
-          <p style="text-align: center; font-weight: bold; font-size: 12.5pt; margin-bottom: 4px;">
-            TERMO DE REFERÊNCIA (TR)
-          </p>
-          <p style="text-align: center; font-size: 10pt; margin-top: 0; margin-bottom: 18px;">
-            Processo SEI: ${formatarTexto(proc)}
-          </p>
-
+        <div style="font-family: Calibri, Arial, sans-serif; font-size: 11.5pt; color: #000; line-height: 1.5;">
+          <p style="text-align: center; font-weight: bold; font-size: 12.5pt; margin-bottom: 4px;">TERMO DE REFERÊNCIA (TR)</p>
+          <p style="text-align: center; font-size: 10pt; margin-top: 0; margin-bottom: 18px;">Processo SEI: ${formatarTexto(proc)}</p>
           <p style="margin-bottom: 4px;"><strong>1. DO OBJETO</strong></p>
           <p style="text-align: justify; margin-top: 0;">${formatarTexto(d.objeto)}</p>
-
           <p style="margin-bottom: 4px;"><strong>2. DA JUSTIFICATIVA</strong></p>
           <p style="text-align: justify; margin-top: 0;">${formatarTexto(d.justificativa)}</p>
-
           <p style="margin-bottom: 4px;"><strong>3. DAS ESPECIFICAÇÕES TÉCNICAS</strong></p>
           <p style="text-align: justify; margin-top: 0;">${formatarTexto(d.especificacoes)}</p>
-
           <p style="margin-bottom: 4px;"><strong>4. DO PRAZO E LOCAL DE ENTREGA / EXECUÇÃO</strong></p>
           <p style="text-align: justify; margin-top: 0;">${formatarTexto(d.prazo_entrega)}</p>
-
           <p style="margin-bottom: 4px;"><strong>5. DA GARANTIA, ASSISTÊNCIA TÉCNICA E OBRIGAÇÕES</strong></p>
           <p style="text-align: justify; margin-top: 0;">${formatarTexto(d.obrigacoes_contratada)}</p>
-
           <p style="margin-bottom: 4px;"><strong>6. DOS CRITÉRIOS DE MEDIÇÃO E PAGAMENTO</strong></p>
           <p style="text-align: justify; margin-top: 0;">${formatarTexto(d.criterios_pagamento)}</p>
         </div>
@@ -417,19 +720,23 @@
     }
   };
 
-  let rascunhosDocs = {};
-  try {
-    rascunhosDocs = JSON.parse(localStorage.getItem("sei_rascunhos_docs") || "{}");
-  } catch (e) { rascunhosDocs = {}; }
-
   function carregarFormularioModelo() {
     const tipo = document.getElementById("tipo-modelo").value;
+    document.getElementById("bloco-opcionais-dfd").style.display = tipo === "dfd" ? "block" : "none";
+
+    // Sincroniza checkboxes opcionais
+    document.getElementById("opt_tipo_objeto").checked = !!rascunhosDocs._opcDfd.tipo_objeto;
+    document.getElementById("opt_alinhamento").checked = !!rascunhosDocs._opcDfd.alinhamento;
+    document.getElementById("opt_tabela_equip").checked = !!rascunhosDocs._opcDfd.tabela_equip;
+    document.getElementById("opt_observacoes").checked = !!rascunhosDocs._opcDfd.observacoes;
+
     const modelo = MODELOS_DOCUMENTOS[tipo];
+    const campos = modelo.obterCampos();
     const container = document.getElementById("campos-modelo");
     const dadosSalvos = rascunhosDocs[tipo] || {};
 
     container.innerHTML = "";
-    modelo.campos.forEach(campo => {
+    campos.forEach(campo => {
       const group = document.createElement("div");
       group.className = "field-group";
 
@@ -440,14 +747,31 @@
       let input;
       if (campo.tipo === "textarea") {
         input = document.createElement("textarea");
+      } else if (campo.tipo === "select") {
+        input = document.createElement("select");
+        campo.opcoes.forEach(op => {
+          const optEl = document.createElement("option");
+          optEl.value = op;
+          optEl.textContent = op;
+          input.appendChild(optEl);
+        });
       } else {
         input = document.createElement("input");
         input.type = "text";
       }
+
       input.id = `campo_${campo.id}`;
-      input.placeholder = campo.placeholder || "";
-      input.value = dadosSalvos[campo.id] || "";
+      if (campo.placeholder) input.placeholder = campo.placeholder;
+
+      // Carrega do compartilhado se existir
+      if (CAMPOS_COMPARTILHADOS.includes(campo.id) && rascunhosDocs._compartilhado[campo.id] !== undefined) {
+        input.value = rascunhosDocs._compartilhado[campo.id];
+      } else {
+        input.value = dadosSalvos[campo.id] || (campo.tipo === "select" ? campo.opcoes[0] : "");
+      }
+
       input.oninput = salvarERenderizarDoc;
+      input.onchange = salvarERenderizarDoc;
 
       group.appendChild(label);
       group.appendChild(input);
@@ -463,38 +787,89 @@
 
   function salvarERenderizarDoc() {
     const tipo = document.getElementById("tipo-modelo").value;
-    const modelo = MODELOS_DOCUMENTOS[tipo];
+    const campos = MODELOS_DOCUMENTOS[tipo].obterCampos();
     if (!rascunhosDocs[tipo]) rascunhosDocs[tipo] = {};
 
-    modelo.campos.forEach(campo => {
+    campos.forEach(campo => {
       const el = document.getElementById(`campo_${campo.id}`);
-      if (el) rascunhosDocs[tipo][campo.id] = el.value;
+      if (el) {
+        rascunhosDocs[tipo][campo.id] = el.value;
+        if (CAMPOS_COMPARTILHADOS.includes(campo.id)) {
+          rascunhosDocs._compartilhado[campo.id] = el.value;
+        }
+      }
     });
 
     rascunhosDocs._numProcesso = document.getElementById("doc-num-processo").value;
-    try {
-      localStorage.setItem("sei_rascunhos_docs", JSON.stringify(rascunhosDocs));
-    } catch (e) {}
-
+    try { localStorage.setItem("sei_rascunhos_docs", JSON.stringify(rascunhosDocs)); } catch (e) {}
     renderizarPreviewDoc();
+  }
+
+  function obterPendenciasDocumento() {
+    const tipo = document.getElementById("tipo-modelo").value;
+    const modelo = MODELOS_DOCUMENTOS[tipo];
+    const dados = { ...(rascunhosDocs[tipo] || {}), ...rascunhosDocs._compartilhado };
+    const proc = (document.getElementById("doc-num-processo").value || "").trim();
+    const pendencias = [];
+
+    if (proc && !/^\d{8}\.\d{6}\/\d{4}-\d{2}$/.test(proc)) {
+      pendencias.push(`Nº do Processo SEI "${proc}" fora do padrão (00000000.000000/0000-00).`);
+    }
+
+    modelo.obterCampos().forEach(campo => {
+      if (campo.obrigatorio && (!dados[campo.id] || !dados[campo.id].trim())) {
+        pendencias.push(`Campo obrigatório vazio: ${campo.label.replace(" *", "")}`);
+      }
+    });
+
+    if (tipo === "dfd" && rascunhosDocs._opcDfd.tabela_equip) {
+      const dupes = detectarSeriesDuplicadas(dados.tabela_equipamentos_fiscais);
+      if (dupes.length > 0) {
+        pendencias.push(`Nº de série duplicado na tabela de equipamentos: ${dupes.join(", ")}`);
+      }
+    }
+
+    const html = document.getElementById("preview-documento").innerHTML;
+    if (/\{\{.+?\}\}/.test(html)) {
+      pendencias.push("Existem {{marcadores}} não substituídos no texto.");
+    }
+
+    return pendencias;
   }
 
   function renderizarPreviewDoc() {
     const tipo = document.getElementById("tipo-modelo").value;
     const modelo = MODELOS_DOCUMENTOS[tipo];
-    const dados = rascunhosDocs[tipo] || {};
+    const dados = { ...(rascunhosDocs[tipo] || {}), ...rascunhosDocs._compartilhado };
     const numProcesso = document.getElementById("doc-num-processo").value;
     document.getElementById("preview-documento").innerHTML = modelo.gerarHtml(dados, numProcesso);
+
+    const pendencias = obterPendenciasDocumento();
+    const alertaEl = document.getElementById("alerta-validacao");
+    if (pendencias.length > 0) {
+      alertaEl.style.display = "block";
+      alertaEl.innerHTML = `<strong>Atenção (${pendencias.length} pendência(s)):</strong><br>• ` + pendencias.join("<br>• ");
+    } else {
+      alertaEl.style.display = "none";
+      alertaEl.innerHTML = "";
+    }
   }
 
   function limparCamposModelo() {
     const tipo = document.getElementById("tipo-modelo").value;
     if (!confirm("Deseja limpar todos os campos preenchidos deste modelo?")) return;
     rascunhosDocs[tipo] = {};
-    try {
-      localStorage.setItem("sei_rascunhos_docs", JSON.stringify(rascunhosDocs));
-    } catch (e) {}
+    try { localStorage.setItem("sei_rascunhos_docs", JSON.stringify(rascunhosDocs)); } catch (e) {}
     carregarFormularioModelo();
+  }
+
+  function copiarComValidacao(elementId) {
+    const pendencias = obterPendenciasDocumento();
+    if (pendencias.length > 0) {
+      const ok = confirm("Foram encontradas pendências:\n\n- " + pendencias.join("\n- ") + "\n\nDeseja copiar para o SEI mesmo assim?");
+      if (!ok) return;
+    }
+    copiarElemento(elementId);
   }
 
   // =========================================================================
@@ -594,7 +969,7 @@
       `;
     });
 
-    const htmlSEI = `
+    document.getElementById("preview-sei").innerHTML = `
       <div style="font-family: Arial, sans-serif; font-size: 11.5pt; color: #000;">
         <p><strong>ANÁLISE DE INSTRUÇÃO PROCESSUAL</strong></p>
         <p>
@@ -611,14 +986,10 @@
               <th style="border: 1px solid #000; padding: 6px; width: 170px;">Situação</th>
             </tr>
           </thead>
-          <tbody>
-            ${linhasTabela}
-          </tbody>
+          <tbody>${linhasTabela}</tbody>
         </table>
       </div>
     `;
-
-    document.getElementById("preview-sei").innerHTML = htmlSEI;
   }
 
   // =========================================================================
@@ -636,7 +1007,6 @@
     const melhor = sugestoes[0];
     const minutaTexto = preencherTemplate(melhor.template, dados);
 
-    // Converte o texto do template para HTML limpo no padrão SEI
     const linhasHtml = minutaTexto
       .split("\n")
       .map(linha => linha.trim())
@@ -694,6 +1064,7 @@
   }
 
   // Inicialização
+  carregarModelosExternos();
   carregarFormularioModelo();
   carregarChecklist();
 </script>
